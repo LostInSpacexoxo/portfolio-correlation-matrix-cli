@@ -255,3 +255,31 @@ export function createSource(baseUrl?: string): Source {
   };
 }
 export const fetchCandles = createSource();
+
+export interface Market {
+  venue: Venue;
+  pair: string;
+}
+export async function loadMarkets(
+  markets: readonly Market[],
+  options: Options = {},
+  source: Source = fetchCandles,
+) {
+  const g = grid(options);
+  const unique = new Set(markets.map((m) => marketId(m.venue, m.pair)));
+  if (!markets.length || unique.size !== markets.length)
+    throw new Error("expected distinct markets");
+  const series: MarketSeries[] = [];
+  // Keep requests sequential within each venue and share the same closing boundary.
+  const pending = Array.from(new Set(markets.map((m) => m.venue)));
+  async function worker() {
+    while (pending.length) {
+      const venue = pending.shift();
+      for (const [i, m] of markets.entries()) {
+        if (m.venue === venue) series[i] = await source(m.venue, m.pair, g);
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(4, pending.length) }, worker));
+  return series;
+}
