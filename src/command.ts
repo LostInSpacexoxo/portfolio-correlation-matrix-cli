@@ -119,8 +119,12 @@ export async function run(args: string[], source?: Source): Promise<string> {
   const entries = v.weights === undefined ? undefined : parseWeights(v.weights);
   if (command === "risk-budget" && !entries) throw new Error("risk-budget requires --weights");
   const assets = v.assets?.split(",") ?? entries?.map((e) => e.key) ?? ["BTC", "ETH"];
+  const symbol = v.symbol ?? "BTC";
+  const comparisonPair = symbol.includes("/")
+    ? symbol
+    : `${symbol}/${exchanges.includes("hyperliquid") ? "USD" : "USDT"}`;
   const markets = compare
-    ? exchanges.map((venue) => market(v.symbol ?? "BTC/USDT", venue))
+    ? exchanges.map((venue) => market(comparisonPair, venue))
     : assets.flatMap((a) => expand(a, exchanges));
   if (compare && (markets.length < 2 || new Set(markets.map((m) => m.pair)).size !== 1))
     throw new Error("compare-venue requires the same pair on at least two exchanges");

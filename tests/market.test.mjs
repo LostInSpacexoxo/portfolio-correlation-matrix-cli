@@ -62,4 +62,28 @@ test("real SDK public candle methods over loopback", async (t) => {
       assert.doesNotMatch(Object.keys(request.headers).join(), /authorization|api-key|signature/i);
     });
   }
+
+  await t.test("HTX UTC days require six distinct four-hour bars", async () => {
+    venue = "htx";
+    const g = { interval: "1d", bars: 3, end: time + 3 * 86400000 };
+    const row = fixtures.htx.data[0];
+    fixtures.htx.data = Array.from({ length: 11 }, (_, i) => ({
+      ...row,
+      id: sec + 14400 * i,
+    })).reverse();
+    const r = await source(venue, "BTC/USDT", g);
+    assert.deepEqual(r.bars, [{ time, open: 2, close: 3, high: 4, low: 1, volume: 30 }]);
+    assert.match(requests.at(-1).url, /period=4hour/);
+    fixtures.htx.data.push(row);
+    await assert.rejects(source(venue, "BTC/USDT", g), /duplicate/);
+  });
+  await t.test("skip unclosed bars and identify invalid data by series", async () => {
+    venue = "binance";
+    const g = { interval: "1h", bars: 3, end: time + 10800000 };
+    fixtures.binance = [[g.end, ...normal.slice(1)], normal];
+    const r = await source(venue, "BTC/USDT", g);
+    assert.equal(r.bars.length, 1);
+    fixtures.binance = [[time, 1, 1, 3, 1, 1]];
+    await assert.rejects(source(venue, "BTC/USDT", g), /BTC\/USDT@binance: invalid OHLCV/);
+  });
 });

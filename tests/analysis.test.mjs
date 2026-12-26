@@ -74,3 +74,31 @@ test("relative close RMS error and return correlation", () => {
   near(r.pairs[0].trackingError, 1);
   near(r.pairs[0].pearson, 1);
 });
+
+test("benchmark accepts a base symbol or exact venue-qualified ID", () => {
+  const markets = [
+    series("BTC/USDT@binance", [1, 2, 2, 1]),
+    series("ETH/USDT@binance", [4, 6, 6, 4.5]),
+  ];
+  const r = analyze(markets, { ...options, benchmark: "ETH" });
+  assert.equal(r.benchmark, "ETH/USDT@binance");
+  near(r.assets[0].beta, 2);
+  assert.throws(() => analyze(markets, { ...options, benchmark: "XYZ" }), /benchmark/);
+});
+test("fully hedged basket has zero variance and undefined ratios", () => {
+  const flat = riskBudget(
+    [series("A", [1, 1.5, 1.5, 0.75]), series("B", [1, 0.5, 0.5, 0.75])],
+    [0.5, 0.5],
+    options,
+  );
+  assert.equal(flat.variance, 0);
+  assert.equal(flat.diversificationRatio, null);
+  assert.equal(flat.contributions[0].varianceShare, null);
+  assert.equal(flat.contributions[1].marginal, null);
+});
+test("off-grid observations and mismatched grid boundaries are rejected", () => {
+  const broken = series("BTC", [1, 2, 2, 1]);
+  broken.bars[1].time += 1;
+  assert.throws(() => analyze([broken], options), /off-grid/);
+  assert.throws(() => analyze(data, { ...options, end: 1 }), /boundary/);
+});

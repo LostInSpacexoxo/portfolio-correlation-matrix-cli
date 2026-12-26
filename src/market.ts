@@ -98,6 +98,8 @@ function standard([t, o, h, l, c, v]: readonly unknown[]) {
 // Build UTC days from complete four-hour groups, avoiding local-midnight daily bars.
 function utcDays(bars: Candle[], g: ReturnType<typeof grid>) {
   const lookup = new Map(bars.map((b) => [b.time, b]));
+  if (lookup.size !== bars.length || bars.some((b) => b.time % (g.step / 6) !== 0))
+    throw new Error("off-grid or duplicate four-hour candle");
   const days: Candle[] = [];
   for (let time = g.start; time < g.end; time += g.step) {
     const group = Array.from({ length: 6 }, (_, i) => lookup.get(time + (i * g.step) / 6)).filter(
@@ -236,6 +238,8 @@ export function createSource(baseUrl?: string): Source {
   return async (venue, pair, options = {}) => {
     const id = marketId(venue, pair);
     const g = grid(options);
+    if (g.end > Date.now())
+      throw new Error(`${id}: requested range includes an open or future candle`);
     try {
       const rows = await read(venue, pair, g);
       const bars = rows

@@ -136,9 +136,13 @@ function sample(data: readonly Series[], options: Options) {
 export function analyze(data: readonly Series[], options: Options = {}) {
   const { grid, observations, aligned, columns, covariance, vols } = sample(data, options);
   const benchmark = options.benchmark ?? "BTC";
-  const b = data.findIndex(
-    (s) => s.id === benchmark || (!options.benchmark && s.id.startsWith("BTC/")),
-  );
+  const exact = data.findIndex((s) => s.id === benchmark);
+  const b =
+    exact >= 0
+      ? exact
+      : data.findIndex(
+          ({ id }) => id.startsWith(`${benchmark}/`) || id.startsWith(`${benchmark}@`),
+        );
   if (b < 0) throw new Error(`benchmark ${benchmark} missing from series`);
   const assets = aligned.map(({ id, missing, prices }, i) => ({
     id,

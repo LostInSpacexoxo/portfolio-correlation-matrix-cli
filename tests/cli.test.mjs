@@ -103,3 +103,43 @@ test("invalid inputs fail before requesting market data", async () => {
   }
   assert.equal(calls, 0);
 });
+
+test("venue-qualified weights distinguish repeated symbols", async () => {
+  const args = [
+    "risk-budget",
+    "--weights",
+    "BTC@kraken=0.25,BTC@coinbase=0.75",
+    "--json",
+    ...common,
+  ];
+  const report = JSON.parse(await run(args, fixture));
+  assert.deepEqual(
+    report.contributions.map((c) => c.weight),
+    [0.25, 0.75],
+  );
+  await assert.rejects(
+    run(
+      ["risk-budget", "--assets", "BTC", "--exchanges", "kraken,coinbase", "--weights", "BTC=1"],
+      fixture,
+    ),
+    /ambiguous/,
+  );
+});
+test("bare BTC comparisons with Hyperliquid select USD consistently", async () => {
+  const r = JSON.parse(
+    await run(
+      [
+        "compare-venue",
+        "--symbol",
+        "BTC",
+        "--exchanges",
+        "kraken,hyperliquid",
+        "--json",
+        ...common,
+      ],
+      fixture,
+    ),
+  );
+  assert.equal(r.pairs[0].other, "BTC/USD@hyperliquid-perp");
+  assert.equal(r.pairs[0].reference, "BTC/USD@kraken");
+});
